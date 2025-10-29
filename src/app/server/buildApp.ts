@@ -2,11 +2,16 @@ import express, { Express } from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 import rateLimit from 'express-rate-limit';
+
 import { ENV } from '../config/env';
-import { requestLogger } from '../middlewares/request-logger';
-import { rootRouter } from '../routes'; // TODO
+import { rootRouter } from '../routes';
+
 import { notFoundHandler } from '../errors/not-found';
 import { errorHandler } from '../errors/error-handler';
+
+import { requestLogger } from '../middlewares/request-logger';
+import { badJsonGuard } from '../middlewares/bad-json-guard';
+import { globalLimiter } from '../middlewares/rate-limits';
 
 /**
  * buildApp — функция, которая:
@@ -50,18 +55,13 @@ export function buildApp(): Express {
   );
 
   // Важно: обработка preflight-запросов OPTIONS автоматически делает сам пакет cors.
+  // JSON: парсим только application/json, лимит 2 МБ
+  app.use(express.json({ limit: '2mb' }));
 
-  app.use(express.json({ limit: '1mb' }));
+  // URL-encoded: поддержка простых HTML-форм (application/x-www-form-urlencoded)
   app.use(express.urlencoded({ extended: true }));
 
-  app.use(
-    rateLimit({
-      windowMs: 60_000,
-      limit: 120,
-      standardHeaders: true,
-      legacyHeaders: false,
-    })
-  );
+  app.use(globalLimiter);
 
   app.use(requestLogger);
 
@@ -77,6 +77,7 @@ export function buildApp(): Express {
   app.use('/', rootRouter);
 
   app.use(notFoundHandler);
+  app.use(badJsonGuard);
   app.use(errorHandler);
 
   // 4) возвращаем сконфигурированное приложение

@@ -1,5 +1,7 @@
 import { Router } from 'express';
 
+import { authLimiter } from '../middlewares/rate-limits';
+
 // Это корневой роутер всего приложения.
 // На него будем вешать "технические" корни и namespace /api.
 export const rootRouter = Router();
@@ -21,7 +23,12 @@ rootRouter.use('/api', apiRouter);
 
 // --- Заглушки модулей, чтобы сразу проверить, что всё работает --- //
 const authRouter = Router();
-authRouter.get('/ping', (_req, res) => res.json({ ok: true, mod: 'auth' }));
+authRouter.post('/login', authLimiter, (req, res) =>
+  res.json({ message: 'login attempt recorded' })
+);
+authRouter.post('/register', authLimiter, (req, res) =>
+  res.json({ message: 'register attempt recorded' })
+);
 
 const roomsRouter = Router();
 roomsRouter.get('/ping', (_req, res) => res.json({ ok: true, mod: 'rooms' }));
